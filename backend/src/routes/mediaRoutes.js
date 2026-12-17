@@ -1,9 +1,8 @@
 import { Router } from 'express'
-import { getFootage, getFootageMobile } from '../controllers/mediaController.js'
+import { getMediaUrl } from '../controllers/mediaController.js'
 
 const router = Router()
 
-router.get('/media/footage', getFootage)
-router.get('/media/footage-mobile', getFootageMobile)
+router.get('/media/:name', getMediaUrl)
 
 export default router

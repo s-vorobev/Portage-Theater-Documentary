@@ -18,6 +18,11 @@ const envSchema = z.object({
   BUCKET_ACCESS_KEY: z.string().min(1),
   BUCKET_SECRET_KEY: z.string().min(1),
   BUCKET_NAME: z.string().min(1),
+  // Older Railway buckets need path-style URLs. Check the bucket's Credentials tab.
+  BUCKET_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 
   NODE_ENV: z
     .enum(['development', 'production', 'test'])

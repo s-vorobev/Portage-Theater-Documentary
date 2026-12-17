@@ -29,20 +29,24 @@ vi.mock('../config/env.js', () => ({
     BUCKET_ACCESS_KEY: 'test-access-key',
     BUCKET_SECRET_KEY: 'test-secret-key',
     BUCKET_NAME: 'test-bucket',
+    BUCKET_FORCE_PATH_STYLE: false,
   },
 }))
 
-const { getPresignedUrl } = await import('./bucketClient.js')
+const { getPresignedUrl, clearPresignCache } = await import('./bucketClient.js')
 
 describe('bucketClient', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.useRealTimers()
+    clearPresignCache()
   })
 
   it('builds the S3 client from the environment config', () => {
     expect(s3State.config).toEqual({
       endpoint: 'https://storage.railway.app',
       region: 'auto',
+      forcePathStyle: false,
       credentials: {
         accessKeyId: 'test-access-key',
         secretAccessKey: 'test-secret-key',
@@ -53,20 +57,47 @@ describe('bucketClient', () => {
   it('presigns a GetObject command for the given key and bucket', async () => {
     mockGetSignedUrl.mockResolvedValueOnce('https://signed.url/video')
 
-    const url = await getPresignedUrl('footage.mp4')
+    const { url, expiresAt } = await getPresignedUrl('footage.mp4', {
+      contentType: 'video/mp4',
+    })
 
-    expect(mockGetObjectCommand).toHaveBeenCalledWith({
+    const expectedInput = {
       Bucket: 'test-bucket',
       Key: 'footage.mp4',
-    })
+      ResponseContentType: 'video/mp4',
+    }
+    expect(mockGetObjectCommand).toHaveBeenCalledWith(expectedInput)
     expect(mockGetSignedUrl).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({
-        input: { Bucket: 'test-bucket', Key: 'footage.mp4' },
-      }),
-      { expiresIn: 3600 },
+      expect.objectContaining({ input: expectedInput }),
+      { expiresIn: 21600 },
     )
     expect(url).toBe('https://signed.url/video')
+    expect(expiresAt).toBeGreaterThan(Date.now())
+  })
+
+  it('reuses a cached URL while it is still fresh', async () => {
+    mockGetSignedUrl.mockResolvedValueOnce('https://signed.url/first')
+
+    const first = await getPresignedUrl('footage.mp4')
+    const second = await getPresignedUrl('footage.mp4')
+
+    expect(mockGetSignedUrl).toHaveBeenCalledTimes(1)
+    expect(second.url).toBe(first.url)
+  })
+
+  it('re-signs once the cached URL is close to expiring', async () => {
+    vi.useFakeTimers()
+    mockGetSignedUrl
+      .mockResolvedValueOnce('https://signed.url/first')
+      .mockResolvedValueOnce('https://signed.url/second')
+
+    await getPresignedUrl('footage.mp4')
+    vi.advanceTimersByTime(5.5 * 60 * 60 * 1000)
+    const { url } = await getPresignedUrl('footage.mp4')
+
+    expect(mockGetSignedUrl).toHaveBeenCalledTimes(2)
+    expect(url).toBe('https://signed.url/second')
   })
 
   it('propagates a presign failure', async () => {
