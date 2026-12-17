@@ -1,57 +1,126 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../hooks/useIsMobile'
+import { apiUrl, endpoints } from '../lib/api'
+import './Footage.css'
 
-const API_BASE = import.meta.env.VITE_API_URL
-
-function afterPageLoad() {
-  if (document.readyState === 'complete') return Promise.resolve()
-  return new Promise((resolve) =>
-    window.addEventListener('load', resolve, { once: true }),
+function SpeakerIcon({ muted }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M11 5 6 9H2v6h4l5 4V5z" />
+      {muted ? (
+        <>
+          <line x1="22" x2="16" y1="9" y2="15" />
+          <line x1="16" x2="22" y1="9" y2="15" />
+        </>
+      ) : (
+        <>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </>
+      )}
+    </svg>
   )
 }
 
-// Asks the backend for a presigned bucket URL, then lets the <video> element
-// stream directly from the bucket (Range requests, seeking and caching are
-// handled by the browser and the bucket, no proxy or redirect in between).
 function Footage({ className, style }) {
   const isMobile = useIsMobile()
-  const name = isMobile ? 'footage-mobile' : 'footage'
-  const [src, setSrc] = useState(null)
-  // Bumped when playback errors (e.g. the signed URL expired) to fetch a new one.
-  const [attempt, setAttempt] = useState(0)
+  const videoSrc = isMobile
+    ? apiUrl(endpoints.footageMobile)
+    : apiUrl(endpoints.footage)
+
+  const videoRef = useRef(null)
+  const [shouldLoad, setShouldLoad] = useState(false)
+  const [muted, setMuted] = useState(false)
 
   useEffect(() => {
-    const controller = new AbortController()
+    if (document.readyState === 'complete') {
+      const id = setTimeout(() => setShouldLoad(true), 0)
+      return () => clearTimeout(id)
+    }
 
-    afterPageLoad()
-      .then(() =>
-        fetch(`${API_BASE}/api/media/${name}`, { signal: controller.signal }),
+    const onLoad = () => setShouldLoad(true)
+    window.addEventListener('load', onLoad)
+    return () => window.removeEventListener('load', onLoad)
+  }, [])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!shouldLoad || !video) return
+
+    video.muted = muted
+    const start = () => video.play().catch(() => {})
+
+    if (muted) {
+      // Muted autoplay is always allowed.
+      start()
+      return
+    }
+
+    // Unmuted: browsers block autoplay-with-sound until the user has
+    // interacted with the page, so fall back to the first interaction.
+    const events = ['click', 'keydown', 'touchstart', 'pointerdown']
+    const onInteract = () => start()
+
+    video.play().catch(() => {
+      events.forEach((event) =>
+        window.addEventListener(event, onInteract, {
+          once: true,
+          passive: true,
+        }),
       )
-      .then((res) => {
-        if (!res.ok) throw new Error(`Media request failed: ${res.status}`)
-        return res.json()
-      })
-      .then(({ url }) => setSrc(url))
-      .catch((err) => {
-        if (err.name !== 'AbortError') console.error(err)
-      })
+    })
 
-    return () => controller.abort()
-  }, [name, attempt])
+    return () =>
+      events.forEach((event) => window.removeEventListener(event, onInteract))
+  }, [shouldLoad, muted])
+
+  // Stop playback and release the stream when the component unmounts, so the
+  // video doesn't keep playing (and downloading) after leaving the page.
+  useEffect(() => {
+    const video = videoRef.current
+    return () => {
+      if (!video) return
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+    }
+  }, [])
+
+  const toggleMute = () => setMuted((m) => !m)
 
   return (
-    <video
-      className={className}
-      style={style}
-      src={src ?? undefined}
-      preload="auto"
-      autoPlay
-      muted
-      loop
-      playsInline
-      disablePictureInPicture
-      onError={() => attempt < 3 && setAttempt((n) => n + 1)}
-    />
+    <div className={className} style={style}>
+      <video
+        ref={videoRef}
+        key={videoSrc}
+        className="footage-video"
+        src={shouldLoad ? videoSrc : undefined}
+        preload="none"
+        fetchPriority="low"
+        loop
+        playsInline
+        controls={false}
+      />
+      <button
+        type="button"
+        className="footage-mute"
+        onClick={toggleMute}
+        aria-label={muted ? 'Unmute video' : 'Mute video'}
+        aria-pressed={!muted}
+      >
+        <SpeakerIcon muted={muted} />
+      </button>
+    </div>
   )
 }
 

@@ -1,66 +1,115 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../clients/bucketClient.js', () => ({
-  getPresignedUrl: vi.fn(),
+vi.mock('../services/mediaService.js', () => ({
+  streamFootage: vi.fn(),
+  streamFootageMobile: vi.fn(),
 }))
 
-const { getMediaUrl } = await import('./mediaController.js')
-const { getPresignedUrl } = await import('../clients/bucketClient.js')
+const { getFootage, getFootageMobile } = await import('./mediaController.js')
+const { streamFootage, streamFootageMobile } =
+  await import('../services/mediaService.js')
+
+function createMockBody() {
+  return { on: vi.fn(), pipe: vi.fn() }
+}
 
 function createMockRes() {
   return {
-    set: vi.fn().mockReturnThis(),
-    json: vi.fn(),
+    setHeader: vi.fn(),
+    status: vi.fn(),
+    end: vi.fn(),
+    destroy: vi.fn(),
   }
 }
 
-describe('mediaController.getMediaUrl', () => {
+describe('mediaController', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('returns a presigned URL for the desktop footage', async () => {
-    getPresignedUrl.mockResolvedValueOnce({
-      url: 'https://bucket/footage.mp4?sig=abc',
-      expiresAt: 123,
-    })
-    const res = createMockRes()
-
-    await getMediaUrl({ params: { name: 'footage' } }, res)
-
-    expect(getPresignedUrl).toHaveBeenCalledWith('footage.mp4', {
+  it('streams the full object when no range is requested', async () => {
+    const body = createMockBody()
+    streamFootage.mockResolvedValueOnce({
+      size: 1000,
       contentType: 'video/mp4',
+      range: { type: 'none' },
+      body,
     })
-    expect(res.set).toHaveBeenCalledWith('Cache-Control', 'no-store')
-    expect(res.json).toHaveBeenCalledWith({
-      url: 'https://bucket/footage.mp4?sig=abc',
-      expiresAt: 123,
-    })
-  })
 
-  it('returns a presigned URL for the mobile footage', async () => {
-    getPresignedUrl.mockResolvedValueOnce({ url: 'u', expiresAt: 1 })
     const res = createMockRes()
+    await getFootage({ headers: {} }, res)
 
-    await getMediaUrl({ params: { name: 'footage-mobile' } }, res)
+    expect(streamFootage).toHaveBeenCalledWith(undefined)
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(res.setHeader).toHaveBeenCalledWith('Accept-Ranges', 'bytes')
+    expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'video/mp4')
+    expect(res.setHeader).toHaveBeenCalledWith('Content-Length', 1000)
+    expect(body.pipe).toHaveBeenCalledWith(res)
+  })
 
-    expect(getPresignedUrl).toHaveBeenCalledWith('footage_mobile.mp4', {
+  it('streams a partial object for a satisfiable range', async () => {
+    const body = createMockBody()
+    streamFootage.mockResolvedValueOnce({
+      size: 1000,
       contentType: 'video/mp4',
+      range: { type: 'satisfiable', start: 0, end: 499 },
+      body,
     })
+
+    const res = createMockRes()
+    await getFootage({ headers: { range: 'bytes=0-499' } }, res)
+
+    expect(streamFootage).toHaveBeenCalledWith('bytes=0-499')
+    expect(res.status).toHaveBeenCalledWith(206)
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'Content-Range',
+      'bytes 0-499/1000',
+    )
+    expect(res.setHeader).toHaveBeenCalledWith('Content-Length', 500)
+    expect(body.pipe).toHaveBeenCalledWith(res)
   })
 
-  it('throws a 404 for unknown media', async () => {
-    await expect(
-      getMediaUrl({ params: { name: 'secrets.env' } }, createMockRes()),
-    ).rejects.toMatchObject({ status: 404 })
-    expect(getPresignedUrl).not.toHaveBeenCalled()
+  it('responds 416 for an unsatisfiable range', async () => {
+    streamFootage.mockResolvedValueOnce({
+      size: 1000,
+      contentType: 'video/mp4',
+      range: { type: 'unsatisfiable' },
+      body: null,
+    })
+
+    const res = createMockRes()
+    await getFootage({ headers: { range: 'bytes=5000-' } }, res)
+
+    expect(res.status).toHaveBeenCalledWith(416)
+    expect(res.setHeader).toHaveBeenCalledWith('Content-Range', 'bytes */1000')
+    expect(res.end).toHaveBeenCalled()
   })
 
-  it('propagates presign failures to the error handler', async () => {
-    getPresignedUrl.mockRejectedValueOnce(new Error('bucket unreachable'))
+  it('streams the mobile footage', async () => {
+    const body = createMockBody()
+    streamFootageMobile.mockResolvedValueOnce({
+      size: 200,
+      contentType: 'video/quicktime',
+      range: { type: 'none' },
+      body,
+    })
 
-    await expect(
-      getMediaUrl({ params: { name: 'footage' } }, createMockRes()),
-    ).rejects.toThrow('bucket unreachable')
+    const res = createMockRes()
+    await getFootageMobile({ headers: {} }, res)
+
+    expect(streamFootageMobile).toHaveBeenCalledWith(undefined)
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'Content-Type',
+      'video/quicktime',
+    )
+  })
+
+  it('propagates errors from the service', async () => {
+    streamFootage.mockRejectedValueOnce(new Error('bucket unreachable'))
+
+    const res = createMockRes()
+    await expect(getFootage({ headers: {} }, res)).rejects.toThrow(
+      'bucket unreachable',
+    )
   })
 })

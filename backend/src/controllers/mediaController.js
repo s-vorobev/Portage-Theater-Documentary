@@ -1,22 +1,37 @@
-import { getPresignedUrl } from '../clients/bucketClient.js'
-import { HttpError } from '../utils/HttpError.js'
+import * as mediaService from '../services/mediaService.js'
 
-// Only these objects can be requested. The browser gets a presigned URL and
-// streams straight from the bucket, which handles Range requests natively.
+async function streamResponse(req, res, loadMedia) {
+  const { size, contentType, range, body } = await loadMedia(req.headers.range)
 
-export const MEDIA = {
-  footage: { key: 'footage.mp4', contentType: 'video/mp4' },
-  'footage-mobile': { key: 'footage_mobile.mp4', contentType: 'video/mp4' },
-}
+  res.setHeader('Accept-Ranges', 'bytes')
+  res.setHeader('Content-Type', contentType)
 
-export async function getMediaUrl(req, res) {
-  const media = MEDIA[req.params.name]
-  if (!media) throw new HttpError(404, 'Media not found')
+  if (range.type === 'none') {
+    res.status(200)
+    res.setHeader('Content-Length', size)
+  } else if (range.type === 'unsatisfiable') {
+    res.status(416)
+    res.setHeader('Content-Range', `bytes */${size}`)
+    res.end()
+    return
+  } else {
+    res.status(206)
+    res.setHeader('Content-Range', `bytes ${range.start}-${range.end}/${size}`)
+    res.setHeader('Content-Length', range.end - range.start + 1)
+  }
 
-  const { url, expiresAt } = await getPresignedUrl(media.key, {
-    contentType: media.contentType,
+  body.on('error', (err) => {
+    console.error('Error streaming media:', err)
+    res.destroy()
   })
 
-  res.set('Cache-Control', 'no-store')
-  res.json({ url, expiresAt })
+  body.pipe(res)
+}
+
+export async function getFootage(req, res) {
+  await streamResponse(req, res, mediaService.streamFootage)
+}
+
+export async function getFootageMobile(req, res) {
+  await streamResponse(req, res, mediaService.streamFootageMobile)
 }
