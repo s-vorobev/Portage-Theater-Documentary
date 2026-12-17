@@ -44,7 +44,7 @@ describe('mediaController.getMediaUrl', () => {
 
     await getMediaUrl({ params: { name: 'footage-mobile' } }, res)
 
-    expect(getPresignedUrl).toHaveBeenCalledWith('footage_mobile.mov', {
+    expect(getPresignedUrl).toHaveBeenCalledWith('footage_mobile.mp4', {
       contentType: 'video/mp4',
     })
   })
