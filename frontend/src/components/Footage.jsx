@@ -32,30 +32,46 @@ function SpeakerIcon({ muted }) {
   )
 }
 
+// Resolves once the page has finished loading, so the video never competes
+// with the page's own assets.
+function afterPageLoad() {
+  if (document.readyState === 'complete') return Promise.resolve()
+  return new Promise((resolve) =>
+    window.addEventListener('load', resolve, { once: true }),
+  )
+}
+
 function Footage({ className, style }) {
   const isMobile = useIsMobile()
-  const videoSrc = isMobile
-    ? apiUrl(endpoints.footageMobile)
-    : apiUrl(endpoints.footage)
+  const endpoint = isMobile ? endpoints.footageMobile : endpoints.footage
 
   const videoRef = useRef(null)
-  const [shouldLoad, setShouldLoad] = useState(false)
+  // Presigned bucket URL. The browser streams the video straight from the
+  // bucket (with Range requests for seeking) instead of through the API.
+  const [videoSrc, setVideoSrc] = useState(null)
   const [muted, setMuted] = useState(false)
 
   useEffect(() => {
-    if (document.readyState === 'complete') {
-      const id = setTimeout(() => setShouldLoad(true), 0)
-      return () => clearTimeout(id)
-    }
+    const controller = new AbortController()
 
-    const onLoad = () => setShouldLoad(true)
-    window.addEventListener('load', onLoad)
-    return () => window.removeEventListener('load', onLoad)
-  }, [])
+    afterPageLoad()
+      .then(() => fetch(apiUrl(endpoint), { signal: controller.signal }))
+      .then((response) => {
+        if (!response.ok)
+          throw new Error(`Footage request failed: ${response.status}`)
+        return response.json()
+      })
+      .then(({ url }) => setVideoSrc(url))
+      .catch((err) => {
+        if (err.name !== 'AbortError') console.error(err)
+      })
+
+    return () => controller.abort()
+  }, [endpoint])
 
   useEffect(() => {
     const video = videoRef.current
-    if (!shouldLoad || !video) return
+    if (!videoSrc || !video) return
 
     video.muted = muted
     const start = () => video.play().catch(() => {})
@@ -82,7 +98,7 @@ function Footage({ className, style }) {
 
     return () =>
       events.forEach((event) => window.removeEventListener(event, onInteract))
-  }, [shouldLoad, muted])
+  }, [videoSrc, muted])
 
   // Stop playback and release the stream when the component unmounts, so the
   // video doesn't keep playing (and downloading) after leaving the page.
@@ -102,9 +118,8 @@ function Footage({ className, style }) {
     <div className={className} style={style}>
       <video
         ref={videoRef}
-        key={videoSrc}
         className="footage-video"
-        src={shouldLoad ? videoSrc : undefined}
+        src={videoSrc ?? undefined}
         preload="none"
         fetchPriority="low"
         loop

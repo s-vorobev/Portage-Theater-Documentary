@@ -7,7 +7,7 @@ export const EASINGS = {
   easeOutExpo: (t) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t)),
   // Gentler cubic ease-out (decelerating, moderate start).
   easeOutCubic: (t) => 1 - Math.pow(1 - t, 3),
-  // Smooth ease-in-out: slow start, slow end — the softest glide.
+  // Smooth ease-in-out: slow start, slow end, the softest glide.
   easeInOutCubic: (t) =>
     t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
 }
@@ -26,7 +26,7 @@ export const SNAP = {
 }
 
 // The home-page cinematic transition. `input` is scroll progress and `output`
-// is the value to map to — passed directly to Motion's useTransform.
+// is the value to map to, passed directly to Motion's useTransform.
 export const HOME_TRANSITION = {
   exteriorScale: { input: [0, 1], output: [1, 1.18] },
   exteriorBlur: { input: [0, 1], output: ['blur(0px)', 'blur(12px)'] },

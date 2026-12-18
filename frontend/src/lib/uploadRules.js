@@ -24,13 +24,13 @@ export function selectFiles(current, selected) {
 
   const rejected = combined.filter((f) => !ACCEPTED_TYPES.includes(f.type))
   if (rejected.length > 0) {
-    error = `${rejected.length} file(s) skipped — only images, videos, MP3 audio, and PDFs are supported.`
+    error = `${rejected.length} file(s) skipped: only images, videos, MP3 audio, and PDFs are supported.`
     combined = combined.filter((f) => ACCEPTED_TYPES.includes(f.type))
   }
 
   const tooLarge = combined.filter((f) => f.size > MAX_FILE_SIZE_BYTES)
   if (tooLarge.length > 0) {
-    error = `${tooLarge.length} file(s) skipped — each file must be under ${formatBytes(MAX_FILE_SIZE_BYTES)}.`
+    error = `${tooLarge.length} file(s) skipped: each file must be under ${formatBytes(MAX_FILE_SIZE_BYTES)}.`
     combined = combined.filter((f) => f.size <= MAX_FILE_SIZE_BYTES)
   }
 

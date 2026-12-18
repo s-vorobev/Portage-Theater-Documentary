@@ -1,33 +1,21 @@
-import { timingSafeEqual } from 'crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { env } from '../config/env.js'
-import { HttpError } from '../utils/HttpError.js'
+import { unauthorized } from '../lib/errors.js'
 
-const BEARER_PREFIX = 'Bearer '
+// Hashing both sides gives equal-length buffers, so the constant-time compare
+// doesn't leak the token's length either.
+const sha256 = (value) => createHash('sha256').update(value).digest()
+const expectedDigest = sha256(env.ADMIN_TOKEN)
 
-function extractBearerToken(authHeader) {
-  if (!authHeader || !authHeader.startsWith(BEARER_PREFIX)) {
-    return null
-  }
-  return authHeader.slice(BEARER_PREFIX.length)
-}
-
-function isValidToken(token) {
-  if (!token) return false
-
-  const expected = Buffer.from(env.ADMIN_TOKEN)
-  const provided = Buffer.from(token)
-
-  if (provided.length !== expected.length) return false
-
-  return timingSafeEqual(provided, expected)
-}
-
+// Requires `Authorization: Bearer <ADMIN_TOKEN>`.
 export function requireAdmin(req, _res, next) {
-  const token = extractBearerToken(req.headers.authorization)
+  const [scheme, token] = (req.get('authorization') ?? '').split(' ')
+  const isValid =
+    scheme === 'Bearer' &&
+    Boolean(token) &&
+    timingSafeEqual(sha256(token), expectedDigest)
 
-  if (!isValidToken(token)) {
-    return next(new HttpError(401, 'Unauthorized'))
-  }
+  if (!isValid) throw unauthorized()
 
   next()
 }

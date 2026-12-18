@@ -56,7 +56,7 @@ function Exterior() {
         </>
       }
     >
-      {/* Desktop-only — SVG text locked to the background's coordinate
+      {/* Desktop-only: SVG text locked to the background's coordinate
           space, which works well at desktop's fixed-ish aspect ratio but
           scales awkwardly across mobile's much wider range of viewport
           widths. Mobile gets its own plain HTML title instead, see

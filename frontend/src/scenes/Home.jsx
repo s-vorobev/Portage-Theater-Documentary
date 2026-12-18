@@ -45,7 +45,7 @@ function Home() {
   )
 
   // Only let the info layer capture clicks once it's actually covering the
-  // page — otherwise it invisibly blocks the exterior's buttons.
+  // page, otherwise it invisibly blocks the exterior's buttons.
   const infoPointerEvents = useTransform(infoOpacity, (latest) =>
     latest >= 0.99 ? 'auto' : 'none',
   )

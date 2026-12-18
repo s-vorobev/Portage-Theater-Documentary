@@ -56,7 +56,7 @@ function ContentPanel({ token, onUnauthorized }) {
     onUpdate: () => setIsDirty(true),
   })
 
-  // Fetch the stored content. Pure async — returns a result object so callers
+  // Fetch the stored content. Pure async: returns a result object so callers
   // can handle the outcome (and setState) from their own async callbacks.
   const loadContent = useCallback(async () => {
     try {

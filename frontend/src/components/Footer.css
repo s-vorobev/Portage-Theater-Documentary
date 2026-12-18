@@ -1,6 +1,6 @@
 .footer {
   /* ════════════════════════════════════════════════════════════════════
-     FOOTER SIZING — every size in the footer is driven by these variables.
+     FOOTER SIZING: every size in the footer is driven by these variables.
      Edit the numbers below to resize anything; the rules further down all
      reference them via var(--…), so this is the only place you need to touch.
 
