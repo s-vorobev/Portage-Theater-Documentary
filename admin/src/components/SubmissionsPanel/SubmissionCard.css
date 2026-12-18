@@ -1,0 +1,73 @@
+.submission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--color-surface-translucent);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.submission-card-name {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.submission-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.submission-card-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.submission-card-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.submission-card-value {
+  margin: 0;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+a.submission-card-value {
+  color: var(--color-brand-accent);
+  text-decoration: none;
+}
+
+a.submission-card-value:hover {
+  text-decoration: underline;
+}
+
+.submission-card-message {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.submission-card-files {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.submission-card-files li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,7 +1,7 @@
 {
   "name": "portage-theater-frontend",
   "private": true,
-  "version": "1.0.5",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,8 +19,7 @@
     "motion": "^14.14.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-google-recaptcha-v3": "^1.11.0",
-    "react-router-dom": "^7.18.2"
+    "react-google-recaptcha-v3": "^1.11.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,10 @@
+.interior-fullscreen {
+  position: absolute;
+  inset: 0;
+}
+
+.interior-back {
+  top: 1rem;
+  left: 1rem;
+  z-index: 3;
+}

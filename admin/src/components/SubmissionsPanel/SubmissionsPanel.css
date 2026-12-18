@@ -1,0 +1,26 @@
+.submissions-panel {
+  border-right: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.submissions-panel-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-content: start;
+  gap: 1rem;
+  padding-right: 0.25rem;
+}
+
+.submissions-panel-grid > .panel-message {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .submissions-panel {
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+}

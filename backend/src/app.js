@@ -1,70 +1,32 @@
-import 'express-async-errors'
-
 import express from 'express'
-import cors from 'cors'
-import multer from 'multer'
-import { env } from './config/env.js'
-import { FALLBACK_EMAIL } from './config/constants.js'
-import { expandOrigins } from './config/origins.js'
-import submissionRoutes from './routes/submissionRoutes.js'
-import mediaRoutes from './routes/mediaRoutes.js'
-import contentRoutes from './routes/contentRoutes.js'
+import helmet from 'helmet'
+import { corsMiddleware } from './middleware/cors.js'
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
+import { contentRouter } from './modules/content/content.routes.js'
+import { mediaRouter } from './modules/media/media.routes.js'
+import { submissionsRouter } from './modules/submissions/submissions.routes.js'
 
-export const app = express()
+export const API_PREFIX = '/api/v1'
 
-const API_PREFIX = '/api/v1'
+export function createApp() {
+  const app = express()
 
-app.set('trust proxy', true)
+  // This is a public API called from other origins, so let browsers read
+  // responses cross-origin (CORS still decides which origins may call it).
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
+  app.use(corsMiddleware)
+  app.use(express.json({ limit: '1mb' }))
 
-const LOCAL_ORIGIN = /^http:\/\/localhost:\d+$/
+  app.get('/health', (_req, res) => res.json({ status: 'ok' }))
 
-// Origins allowed to call the API from the browser. FRONTEND_URL is the
-// public site; ADMIN_URL is the admin dashboard (optional). Each is expanded
-// into its http/https + www/non-www variants.
-const ALLOWED_ORIGINS = expandOrigins(
-  [env.FRONTEND_URL, env.ADMIN_URL].filter(Boolean),
-)
+  const api = express.Router()
+  api.use('/submissions', submissionsRouter)
+  api.use('/content', contentRouter)
+  api.use('/media', mediaRouter)
+  app.use(API_PREFIX, api)
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      const allowed =
-        !origin ||
-        ALLOWED_ORIGINS.includes(origin) ||
-        (env.NODE_ENV === 'development' && LOCAL_ORIGIN.test(origin))
-      callback(null, allowed)
-    },
-  }),
-)
-app.use(express.json())
-app.use(API_PREFIX, submissionRoutes)
-app.use(API_PREFIX, mediaRoutes)
-app.use(API_PREFIX, contentRoutes)
+  app.use(notFoundHandler)
+  app.use(errorHandler)
 
-const MULTER_ERROR_MESSAGES = {
-  LIMIT_FILE_SIZE: `One of your files is too large. You can email your submission to ${FALLBACK_EMAIL} instead.`,
-  LIMIT_FILE_COUNT: `Too many files. You can email your submission to ${FALLBACK_EMAIL} instead.`,
-  LIMIT_UNEXPECTED_FILE: `Unexpected file submitted. You can email your submission to ${FALLBACK_EMAIL} instead.`,
+  return app
 }
-
-app.use((req, res) => {
-  res.status(404).json({ error: 'Not found' })
-})
-
-app.use((err, req, res, _next) => {
-  console.error(err)
-
-  if (err instanceof multer.MulterError) {
-    return res.status(400).json({
-      error:
-        MULTER_ERROR_MESSAGES[err.code] ||
-        'There was a problem with your file upload.',
-    })
-  }
-
-  const status = err.status || 500
-  res.status(status).json({
-    error:
-      status === 500 ? 'Something went wrong. Please try again.' : err.message,
-  })
-})

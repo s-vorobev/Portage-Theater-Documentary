@@ -1,0 +1,46 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  padding: 1.5rem;
+}
+
+.panel-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.panel-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+.panel-meta {
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+
+.panel-message {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.panel-message-error {
+  color: var(--color-warning);
+  opacity: 1;
+}
+
+@media (max-width: 900px) {
+  .panel {
+    height: auto;
+    min-height: 100vh;
+  }
+}

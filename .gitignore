@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 
-# Environment variables — never commit real secrets
+# Environment variables: never commit real secrets
 .env
 .env.local
 .env.*.local
@@ -33,3 +33,6 @@ dist-ssr
 
 # Other
 *.pem
+# Re-encoded footage kept locally for manual upload to the bucket
+/footage.mp4
+/footage_mobile.mp4
