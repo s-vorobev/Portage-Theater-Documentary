@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 
-# Environment variables — never commit real secrets
+# Environment variables: never commit real secrets
 .env
 .env.local
 .env.*.local

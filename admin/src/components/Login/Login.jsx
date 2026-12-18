@@ -1,33 +1,31 @@
 import { useState } from 'react'
-import { apiFetch, endpoints } from '../lib/api'
+import { checkToken } from '../../lib/api'
 import './Login.css'
 
-const LOGIN_CHECK_SIZE = 60
-
-function Login({ onAuthenticated }) {
+// Asks for the admin token and checks it with the backend before signing in.
+function Login({ onSignIn }) {
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isChecking, setIsChecking] = useState(false)
 
-  async function handleSubmit(e) {
-    e.preventDefault()
+  async function handleSubmit(event) {
+    event.preventDefault()
     const value = token.trim()
     if (!value) return
 
     setError('')
-    setIsSubmitting(true)
+    setIsChecking(true)
 
     try {
-      await apiFetch(`${endpoints.submissions}?size=${LOGIN_CHECK_SIZE}`, value)
-      onAuthenticated(value)
+      await checkToken(value)
+      onSignIn(value)
     } catch (err) {
-      if (err.status === 401) {
-        setError('Incorrect token. Please try again.')
-      } else {
-        setError('Something went wrong. Please try again.')
-      }
-    } finally {
-      setIsSubmitting(false)
+      setError(
+        err.status === 401
+          ? 'Incorrect token. Please try again.'
+          : 'Something went wrong. Please try again.',
+      )
+      setIsChecking(false)
     }
   }
 
@@ -41,20 +39,25 @@ function Login({ onAuthenticated }) {
           className="login-input"
           type="password"
           value={token}
-          onChange={(e) => setToken(e.target.value)}
+          onChange={(event) => setToken(event.target.value)}
           placeholder="Access token"
+          aria-label="Access token"
           autoComplete="current-password"
           autoFocus
         />
 
-        {error && <p className="login-error">{error}</p>}
+        {error && (
+          <p className="login-error" role="alert">
+            {error}
+          </p>
+        )}
 
         <button
           className="login-submit"
           type="submit"
-          disabled={isSubmitting || !token.trim()}
+          disabled={isChecking || !token.trim()}
         >
-          {isSubmitting ? 'Checking…' : 'Enter'}
+          {isChecking ? 'Checking…' : 'Enter'}
         </button>
       </form>
     </div>

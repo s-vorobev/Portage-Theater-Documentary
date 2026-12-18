@@ -8,6 +8,26 @@ A documentary project website featuring the Portage Theater's story, with a publ
 - `admin/`: internal React dashboard (Vite)
 - `backend/`: Express API shared by both
 
+Each folder is its own npm package with its own `package.json`, dependencies and scripts. There is no root package; run commands from inside the folder you're working on.
+
+The two React apps share the same structure and conventions (see [Frontend](#frontend)), so moving between them feels the same.
+
+## Local Development
+
+Run the backend first, then whichever app you're working on, each in its own terminal:
+
+```bash
+cd backend && npm install && npm run dev    # http://localhost:3001
+cd frontend && npm install && npm run dev   # http://localhost:5173
+cd admin && npm install && npm run dev      # next free port, e.g. http://localhost:5174
+```
+
+Each package needs a `.env` copied from its `.env.example` (details in each section below). Point both apps' `VITE_API_URL` at the backend. With `NODE_ENV=development` the backend accepts requests from any `http://localhost:<port>`, so both apps work locally without extra CORS setup.
+
+## Formatting
+
+Prettier is configured once at the repository root (`.prettierrc`: no semicolons, single quotes) and applies to all three packages. The frontend and admin have `npm run format` and `npm run format:check`; for the backend, or everything at once, run `npx prettier --write .` from the root.
+
 ## Branch Strategy
 
 - `dev` is the active working branch and the source of the dev deployment. All feature work merges here via pull request.
@@ -73,9 +93,19 @@ VITE_RECAPTCHA_SITE_KEY=
 
 reCAPTCHA v3 runs invisibly; there's no checkbox widget. A token is generated fresh at submit time and sent to the backend in the `X-Recaptcha-Token` header, which verifies it with Google and decides whether to accept the submission based on the returned score.
 
-The home page (`/`) layers the theater exterior over a scroll-linked info section. Lenis provides smooth scrolling and snaps to the nearest full page when the visitor stops, while Motion drives a cinematic focus-pull: the exterior photo zooms in, blurs, and darkens as the info section fades in. The info copy is admin-authored rich text (HTML) fetched at runtime from `GET /api/v1/content/main_info` and sanitized with DOMPurify before rendering, so it can be edited from the admin dashboard without a redeploy. A footer with social links, partner logos, and a copyright line anchors the bottom of the info section.
+### Pages and Features
 
-The background footage video plays unmuted by default; since browsers block autoplay-with-sound, playback falls back to the first user interaction. A mute/unmute button is overlaid on the video.
+**Home (`/`)** layers the theater exterior over a scroll-linked info screen.
+
+- **Exterior:** a photo of the theater (a portrait photo on screens up to 1024px wide) with the title and three marquee buttons drawn on it. **Donate now** opens the GoFundMe page in a new tab, **Contact us** opens the contact form, and **View our progress** goes to the interior page.
+- **Scroll transition:** Lenis provides smooth scrolling and snaps to the nearest full screen when the visitor stops. Motion drives a cinematic focus-pull: the exterior zooms in, blurs and darkens while the info screen fades in over it.
+- **Info screen:** admin-authored rich text fetched at runtime from `GET /api/v1/content/main_info` and sanitized with DOMPurify before rendering, so it can be edited from the admin dashboard without a redeploy. A footer with partner logos, the brand mark, social links and a copyright line rises in with it.
+
+**Contact form:** a dialog for community submissions: first and last name, email, optional phone, a message (up to 100 words) and optional attachments (up to 10 images, videos, MP3s or PDFs; 500 MB each, 3 GB total). The limits mirror the backend's and are checked before upload, with files that break them skipped and explained. Submissions are sent as multipart form data to `POST /api/v1/submissions`; server errors are shown in the form. Escape, the close button or a click outside closes it, and its contents survive closing. The reCAPTCHA badge is only visible while the form is open, and the form shows Google's required disclosure text.
+
+**Interior (`/interior`):** the documentary footage. On desktop it plays on the cinema screen of a photo of the auditorium; on mobile it fills the screen. The video URL comes from `GET /api/v1/media/footage` (or `footage-mobile`) after the page has loaded, and the browser streams it straight from the bucket. It plays with sound by default; since browsers block autoplay with sound, playback falls back to the first interaction. A mute toggle sits in the video's corner and a back button returns home.
+
+Unknown paths show the home page. The host must serve `index.html` for every path (single-page app fallback) so `/interior` works when loaded directly.
 
 ### Project Structure
 
@@ -178,12 +208,41 @@ Unlike the public site, the admin app needs no reCAPTCHA key.
 
 ### Logging in
 
-The dashboard is gated by the backend's shared admin token (see [Admin authentication](#admin-authentication)). It prompts for the token, verifies it with `GET /api/v1/submissions?size=60`, and on success stores it in `sessionStorage`, which is cleared when the tab closes. Any request that returns `401` discards the token and returns to the prompt.
+The dashboard is gated by the backend's shared admin token (see [Admin authentication](#admin-authentication)). It prompts for the token, checks it with `GET /api/v1/submissions?limit=1`, and on success stores it in `sessionStorage`, so it survives reloads but is forgotten when the tab closes. Any request that returns `401` discards the token and returns to the prompt.
 
 ### Layout
 
-- **Submissions (left, larger)**: fetches all submission IDs up front, then displays 6 per page with clickable, windowed pagination (at most 5 page numbers plus an ellipsis). Each card shows the submitter's name, email, phone (when provided), full message, and the original filenames of any attachments. Downloading attachments isn't wired up yet.
-- **Edit content (right)**: loads the `main_info` page content into a TipTap rich-text editor with bold/italic/underline, font size, font family, and text color controls. **Save** sends the editor's HTML to `PUT /api/v1/content/main_info`; **Reset** re-fetches the stored value. Save is disabled until the content has been edited.
+- **Submissions (left, larger):** 6 submissions per page, newest first, loaded one page at a time from `GET /api/v1/submissions` (`limit`/`offset`). The total comes from the same response. Pagination shows previous/next and at most 5 page numbers, with ellipses for the rest. Each card shows the submitter's name, email (a `mailto:` link), phone when provided, the full message, and the original filenames of any attachments. Downloading attachments isn't wired up yet; the files are in Dropbox.
+- **Edit content (right):** loads the `main_info` content into a TipTap rich-text editor with bold, italic, underline, font size, font family and text color controls. Size, font and color apply to the selection, or to the whole text when nothing is selected. **Save** sends the editor's HTML to `PUT /api/v1/content/main_info` and is disabled until something changes; **Reset** discards unsaved changes by reloading the published version. If nothing has been published yet the editor starts empty, and saving creates the content.
+
+Below 900px wide the two panels stack.
+
+### Project Structure
+
+The admin follows the same conventions as the [frontend](#conventions): one default-exported component per folder with its CSS and tests, class names prefixed with the component's name, colors and fonts from `styles/tokens.css`, and backend calls only through `lib/api.js`.
+
+```
+admin/
+├── index.html                   # HTML shell, loads the display font
+└── src/
+    ├── main.jsx                 # mounts <App>
+    ├── app/
+    │   ├── App.jsx              # login gate, then the two-panel dashboard
+    │   └── useSessionToken.js   # the admin token in sessionStorage
+    ├── components/
+    │   ├── Login/
+    │   ├── Panel/               # Panel (titled dashboard column) + PanelMessage
+    │   ├── SubmissionsPanel/    # SubmissionsPanel + SubmissionCard
+    │   ├── ContentPanel/        # ContentPanel, EditorToolbar, ToolbarMenu, ColorPicker, editorOptions.js
+    │   ├── Pagination/          # Pagination + pageWindow()
+    │   └── ToolButton/          # compact outlined button (toolbar, pagination)
+    ├── hooks/useFetched.js      # same hook as the frontend's
+    ├── lib/                     # api.js, classNames
+    ├── styles/                  # tokens.css, global.css
+    └── test/                    # Vitest setup, mockFetch() and fixtures
+```
+
+`lib/api.js` exports `checkToken(token)` for the login screen and `createAdminApi(token, { onUnauthorized })`, which returns the admin calls (`listSubmissions`, `getContent`, `saveContent`) already carrying the token. `App` creates it once per token, with `onUnauthorized` signing out, so no component has to handle `401`s itself. To add an admin feature, add a method to `createAdminApi`, then a component that receives `api` as a prop.
 
 ### Scripts
 
@@ -324,7 +383,7 @@ BUCKET_FOOTAGE_MOBILE_KEY=footage_mobile.mp4
 | `BUCKET_FOOTAGE_KEY`        | No, defaults to `footage.mp4`           | Object key in the bucket for the desktop footage video. Change this instead of editing code if the file is renamed.                                                                                                                                 |
 | `BUCKET_FOOTAGE_MOBILE_KEY` | No, defaults to `footage_mobile.mp4`    | Object key in the bucket for the mobile footage video. Change this instead of editing code if the file is renamed.                                                                                                                                  |
 
-`FRONTEND_URL` and `ADMIN_URL` control CORS: the browser must send a request whose origin matches one of them, or the API rejects it. In `development`, any `http://localhost:<port>` origin is also allowed, so the public frontend and the admin dashboard can both call the API locally without changing the config.
+`FRONTEND_URL` and `ADMIN_URL` control CORS: the browser must send a request whose origin matches one of them, or the API rejects it. Each is expanded to its `http`/`https` and `www`/non-`www` variants, so `example.com` also allows `https://www.example.com`. In `development`, any `http://localhost:<port>` origin is also allowed, so the public frontend and the admin dashboard can both call the API locally without changing the config.
 
 ### Database
 
@@ -352,7 +411,7 @@ All endpoints are under `/api/v1`. `GET /health` (outside the prefix) returns `{
 | Method | Endpoint           | Auth   | Request                                                                                                 | Response                                               |
 | ------ | ------------------ | ------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | POST   | `/submissions`     | Public | multipart: `firstName`, `lastName`, `email`, `phone?`, `message`, `media[]`; header `X-Recaptcha-Token` | `201 { id }`                                           |
-| GET    | `/submissions`     | Admin  | query: `limit` (1–100, default 20), `offset` (default 0)                                                | `{ items, total, limit, offset }`, newest first        |
+| GET    | `/submissions`     | Admin  | query: `limit` (1 to 100, default 20), `offset` (default 0)                                             | `{ items, total, limit, offset }`, newest first        |
 | GET    | `/submissions/:id` | Admin  | `id` must be a UUID                                                                                     | Submission with `files`                                |
 | GET    | `/content/:slug`   | Public | slug: lowercase letters, digits, `-`, `_`                                                               | `{ slug, body, updatedAt }`                            |
 | PUT    | `/content/:slug`   | Admin  | JSON `{ body }`                                                                                         | Saved `{ slug, body, updatedAt }` (creates if missing) |

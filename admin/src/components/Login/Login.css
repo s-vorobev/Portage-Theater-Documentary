@@ -19,7 +19,7 @@
 
 .login-title {
   margin: 0;
-  font-family: 'Bebas Neue', sans-serif;
+  font-family: var(--font-display);
   font-size: 2rem;
   letter-spacing: 0.1em;
 }
@@ -35,7 +35,7 @@
   border: none;
   border-radius: 4px;
   background: var(--color-surface);
-  color: var(--color-text-inverted);
+  color: var(--color-surface-text);
   font-size: 0.9rem;
 }
 

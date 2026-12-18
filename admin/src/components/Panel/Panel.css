@@ -1,7 +1,9 @@
-.admin-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   height: 100vh;
+  padding: 1.5rem;
 }
 
 .panel-header {
@@ -14,13 +16,13 @@
 
 .panel-title {
   margin: 0;
-  font-family: 'Bebas Neue', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 400;
   letter-spacing: 0.08em;
 }
 
-.panel-count {
+.panel-meta {
   font-size: 0.8rem;
   opacity: 0.6;
 }
@@ -37,19 +39,7 @@
 }
 
 @media (max-width: 900px) {
-  .admin-layout {
-    grid-template-columns: 1fr;
-    height: auto;
-  }
-
-  .submissions-panel {
-    height: auto;
-    min-height: 100vh;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .content-panel {
+  .panel {
     height: auto;
     min-height: 100vh;
   }

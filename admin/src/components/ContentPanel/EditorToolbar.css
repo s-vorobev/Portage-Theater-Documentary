@@ -1,0 +1,48 @@
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.editor-toolbar-bold {
+  font-weight: 700;
+}
+
+.editor-toolbar-italic {
+  font-style: italic;
+}
+
+.editor-toolbar-underline {
+  text-decoration: underline;
+}
+
+.editor-toolbar-swatch {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+}
+
+.editor-toolbar-menu-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 8rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.editor-toolbar-menu-list button {
+  padding: 0.5rem 0.75rem;
+  color: var(--color-surface-text);
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.editor-toolbar-menu-list button:hover {
+  background: color-mix(in srgb, var(--color-bg) 8%, transparent);
+}
