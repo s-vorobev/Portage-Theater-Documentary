@@ -10,7 +10,7 @@ const api = createAdminApi('secret-token', { onUnauthorized: vi.fn() })
 function serveSubmissions(total) {
   return mockFetch({
     '/submissions': (url) => {
-      const params = new URL(url).searchParams
+      const params = new URLSearchParams(url.split('?')[1])
       const limit = Number(params.get('limit'))
       const offset = Number(params.get('offset'))
       const count = Math.max(0, Math.min(limit, total - offset))
