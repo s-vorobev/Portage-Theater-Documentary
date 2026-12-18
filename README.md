@@ -66,16 +66,69 @@ VITE_API_URL=http://localhost:3001
 VITE_RECAPTCHA_SITE_KEY=
 ```
 
-| Variable                  | Required                                | Description                                                                                                                                                                                                                                            |
-| ------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `VITE_API_URL`            | No, defaults to `http://localhost:3001` | Base URL of the backend API. Must be prefixed with `VITE_` for Vite to expose it to the browser bundle. Update this per environment (dev/prod) when deployed.                                                                                          |
-| `VITE_RECAPTCHA_SITE_KEY` | **Yes**                                 | Public reCAPTCHA v3 site key from the [reCAPTCHA admin console](https://www.google.com/recaptcha/admin). The domain the app runs on (including `localhost` for local dev) must be added to that key's allowed domains list, or verification will fail. |
+| Variable                  | Required | Description                                                                                                                                                                                                                                            |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VITE_API_URL`            | **Yes**  | Base URL of the backend API, e.g. `http://localhost:3001`. Must be prefixed with `VITE_` for Vite to expose it to the browser bundle. Update this per environment (dev/prod) when deployed.                                                            |
+| `VITE_RECAPTCHA_SITE_KEY` | **Yes**  | Public reCAPTCHA v3 site key from the [reCAPTCHA admin console](https://www.google.com/recaptcha/admin). The domain the app runs on (including `localhost` for local dev) must be added to that key's allowed domains list, or verification will fail. |
 
-reCAPTCHA v3 runs invisibly; there's no checkbox widget. A token is generated fresh at submit time and sent to the backend, which verifies it with Google and decides whether to accept the submission based on the returned score.
+reCAPTCHA v3 runs invisibly; there's no checkbox widget. A token is generated fresh at submit time and sent to the backend in the `X-Recaptcha-Token` header, which verifies it with Google and decides whether to accept the submission based on the returned score.
 
 The home page (`/`) layers the theater exterior over a scroll-linked info section. Lenis provides smooth scrolling and snaps to the nearest full page when the visitor stops, while Motion drives a cinematic focus-pull: the exterior photo zooms in, blurs, and darkens as the info section fades in. The info copy is admin-authored rich text (HTML) fetched at runtime from `GET /api/v1/content/main_info` and sanitized with DOMPurify before rendering, so it can be edited from the admin dashboard without a redeploy. A footer with social links, partner logos, and a copyright line anchors the bottom of the info section.
 
 The background footage video plays unmuted by default; since browsers block autoplay-with-sound, playback falls back to the first user interaction. A mute/unmute button is overlaid on the video.
+
+### Project Structure
+
+Code is grouped by page and component. Each component folder holds its JSX, CSS, hooks and tests, so everything about one piece of UI lives in one place.
+
+```
+frontend/
+├── index.html                 # HTML shell, loads the display font
+├── public/images/             # backgrounds/, buttons/<name>/{default,hover,pressed}.svg, logos/
+├── design-assets/             # full-size source images, not shipped
+└── src/
+    ├── main.jsx               # mounts <App> inside the reCAPTCHA provider
+    ├── app/
+    │   ├── App.jsx            # picks the page for the current path
+    │   ├── router.js          # usePathname() + navigate(), on the History API
+    │   ├── routes.js          # ROUTES: every path in one place
+    │   └── useSmoothScroll.js # Lenis smooth scrolling + snap to whole screens
+    ├── pages/
+    │   ├── Home/              # Home (scroll transition), Exterior, Info, exteriorLayout.js
+    │   └── Interior/          # Interior (footage on the theater screen), interiorLayout.js
+    ├── components/
+    │   ├── Stage/             # Stage + StageItem: content locked to spots on a photo
+    │   ├── SceneButton/       # a button drawn as artwork on a Stage
+    │   ├── RoundButton/       # small circular button over images and video
+    │   ├── Footage/           # the documentary video with a mute toggle
+    │   ├── ContactForm/       # dialog, useContactForm state hook, formRules limits
+    │   └── Footer/
+    ├── hooks/                 # useMediaQuery/useIsMobile, useFetched, useRiseIn
+    ├── lib/                   # api.js (backend calls), richText, format, classNames
+    ├── config/                # breakpoints, motion timings, external links
+    ├── styles/                # tokens.css (colors, fonts), global.css (reset)
+    └── test/                  # Vitest setup and helpers
+```
+
+#### Adding a page
+
+1. Create `src/pages/<Name>/<Name>.jsx` (plus `<Name>.css`), wrapping each full-screen section in `<section className="page">`.
+2. Add its path to `ROUTES` in `src/app/routes.js`.
+3. Register it in `PAGES` in `src/app/App.jsx`. Set `snapToScreens: true` only if the page is made of full-screen sections; leave it `false` for pages with free-flowing content.
+4. Navigate to it with `navigate(ROUTES.<name>)` from `src/app/router.js`.
+
+#### Placing things on a photo
+
+The exterior and interior pages put buttons, the title and the video at exact spots on a photo, whatever the screen size. `<Stage background={...}>` renders the photo inside a box with the photo's aspect ratio; each `<StageItem box={{ x, y, width, height }}>` is given in the photo's own pixels and CSS converts it to percentages of the stage, so it stays locked to the same spot as the photo scales. Positions live in each page's `*Layout.js` file, separate from the JSX. How the stage fits the screen (fill the height on desktop, the width on smaller screens) is defined once in `Stage.css`.
+
+#### Conventions
+
+- **One component per file, default-exported, in a folder named after it** alongside its CSS (`Footer/Footer.jsx`, `Footer/Footer.css`). Hooks, helpers and config are named exports.
+- **CSS classes are prefixed with their component's name** (`.contact-form-title`, `.footer-brand`), so styles never leak between components.
+- **Colors and fonts come from `styles/tokens.css`.** Translucent variants are derived with `color-mix()` rather than new raw values.
+- **Breakpoints:** the mobile layout applies up to 1024px (`config/breakpoints.js`). JavaScript reads it with `useIsMobile()`; CSS repeats the number in media queries.
+- **Backend calls go through `lib/api.js`**, which throws an `ApiError` whose `serverMessage` is safe to show to visitors. Components load data with `useFetched(fetcher, arg)`, which returns `{ data, error }` (both `null` while loading).
+- **Tests sit next to the code they test** (`*.test.js(x)`). `mockScreenWidth()` from `src/test` switches between desktop and mobile.
 
 ### Scripts
 
