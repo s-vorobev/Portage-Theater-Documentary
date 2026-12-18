@@ -1,0 +1,14 @@
+/* Submissions on the left, the content editor on the right. Below 900px the
+   panels stack (each panel's CSS handles its own side of that). */
+.admin-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
+  height: 100vh;
+}
+
+@media (max-width: 900px) {
+  .admin-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+}

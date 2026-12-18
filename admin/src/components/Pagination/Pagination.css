@@ -1,0 +1,12 @@
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding-top: 1rem;
+}
+
+.pagination-ellipsis {
+  padding: 0 0.25rem;
+  opacity: 0.6;
+}

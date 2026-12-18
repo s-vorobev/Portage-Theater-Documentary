@@ -1,0 +1,23 @@
+.scene-button {
+  padding: 0;
+  border: 0;
+  background: var(--art) center / 100% 100% no-repeat;
+  cursor: pointer;
+}
+
+/* Only devices with a real pointer get the hover look, so it doesn't stick
+   after a tap on touch screens. */
+@media (hover: hover) {
+  .scene-button:hover {
+    background-image: var(--art-hover);
+  }
+}
+
+.scene-button:active {
+  background-image: var(--art-pressed);
+}
+
+.scene-button:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 4px;
+}

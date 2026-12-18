@@ -1,0 +1,22 @@
+/* Design tokens: the only place raw colors and fonts are defined. Components
+   reference these, and derive translucent variants with color-mix(). */
+:root {
+  --font-display: 'Bebas Neue', sans-serif;
+  --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-bg: #000;
+  --color-text: #fff;
+  --color-brand: #a61b36;
+  --color-brand-accent: #b23a3a;
+  --color-warning: #ffe08a;
+
+  /* Light surfaces (login controls, dropdowns) and the dark text on them. */
+  --color-surface: #fff;
+  --color-surface-text: #222;
+  --color-disabled-bg: #d9d9d9;
+  --color-disabled-text: #999;
+
+  /* Translucent layers on the dark background. */
+  --color-surface-translucent: rgba(255, 255, 255, 0.12);
+  --color-border: rgba(255, 255, 255, 0.35);
+}

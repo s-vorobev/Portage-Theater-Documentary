@@ -1,0 +1,13 @@
+.toolbar-menu {
+  position: relative;
+}
+
+.toolbar-menu-popover {
+  position: absolute;
+  top: 2.2rem;
+  left: 0;
+  z-index: 10;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}

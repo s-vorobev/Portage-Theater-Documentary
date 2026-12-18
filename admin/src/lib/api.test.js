@@ -1,123 +1,86 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import {
-  apiUrl,
-  endpoints,
-  apiFetch,
-  ApiError,
-  fetchAllSubmissionIds,
-} from './api'
+import { describe, expect, it, vi } from 'vitest'
+import { mockFetch } from '../test/mockFetch'
+import { ApiError, checkToken, createAdminApi } from './api'
 
-let fetchMock
+const onUnauthorized = vi.fn()
+const api = createAdminApi('secret-token', { onUnauthorized })
 
-function jsonResponse(data, { ok = true, status = 200 } = {}) {
-  return {
-    ok,
-    status,
-    json: vi.fn().mockResolvedValue(data),
-  }
-}
+describe('checkToken', () => {
+  it('resolves when the backend accepts the token', async () => {
+    const fetch = mockFetch({ '/submissions': { body: { items: [] } } })
 
-beforeEach(() => {
-  fetchMock = vi.fn()
-  vi.stubGlobal('fetch', fetchMock)
-})
+    await checkToken('secret-token')
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
-
-describe('apiUrl', () => {
-  it('appends the API prefix and path to the base url', () => {
-    expect(apiUrl('/submissions')).toMatch(/\/api\/v1\/submissions$/)
-  })
-})
-
-describe('endpoints', () => {
-  it('builds submission and content paths', () => {
-    expect(endpoints.submission('abc')).toBe('/submissions/abc')
-    expect(endpoints.content('main_info')).toBe('/content/main_info')
-  })
-})
-
-describe('apiFetch', () => {
-  it('sends the token as a bearer header', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}))
-
-    await apiFetch('/submissions', 'secret')
-
-    const [, options] = fetchMock.mock.calls[0]
-    expect(options.headers.Authorization).toBe('Bearer secret')
+    const [url, options] = fetch.mock.calls[0]
+    expect(url).toMatch(/\/api\/v1\/submissions\?limit=1$/)
+    expect(options.headers.Authorization).toBe('Bearer secret-token')
   })
 
-  it('omits the authorization header without a token', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}))
-
-    await apiFetch('/submissions')
-
-    const [, options] = fetchMock.mock.calls[0]
-    expect(options.headers.Authorization).toBeUndefined()
-  })
-
-  it('merges extra headers with the authorization header', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}))
-
-    await apiFetch('/content/main_info', 'secret', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+  it('throws a 401 ApiError for a wrong token', async () => {
+    mockFetch({
+      '/submissions': { status: 401, body: { error: 'Unauthorized' } },
     })
 
-    const [, options] = fetchMock.mock.calls[0]
+    const error = await checkToken('wrong').catch((err) => err)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error.status).toBe(401)
+    expect(error.serverMessage).toBe('Unauthorized')
+  })
+})
+
+describe('createAdminApi', () => {
+  it('lists a page of submissions with the token', async () => {
+    const page = { items: [], total: 0, limit: 6, offset: 12 }
+    const fetch = mockFetch({ '/submissions': { body: page } })
+
+    expect(await api.listSubmissions({ limit: 6, offset: 12 })).toEqual(page)
+
+    const [url, options] = fetch.mock.calls[0]
+    expect(url).toMatch(/\/submissions\?limit=6&offset=12$/)
+    expect(options.headers.Authorization).toBe('Bearer secret-token')
+  })
+
+  it('gets content, or null when it does not exist yet', async () => {
+    mockFetch({ '/content/main_info': { body: { body: '<p>Hi</p>' } } })
+    expect((await api.getContent('main_info')).body).toBe('<p>Hi</p>')
+
+    mockFetch({})
+    expect(await api.getContent('main_info')).toBeNull()
+  })
+
+  it('saves content as JSON', async () => {
+    const fetch = mockFetch({ '/content/main_info': { body: {} } })
+
+    await api.saveContent('main_info', '<p>New</p>')
+
+    const [url, options] = fetch.mock.calls[0]
+    expect(url).toMatch(/\/content\/main_info$/)
     expect(options.method).toBe('PUT')
     expect(options.headers['Content-Type']).toBe('application/json')
-    expect(options.headers.Authorization).toBe('Bearer secret')
+    expect(options.headers.Authorization).toBe('Bearer secret-token')
+    expect(JSON.parse(options.body)).toEqual({ body: '<p>New</p>' })
   })
 
-  it('throws an ApiError carrying the response status', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}, { ok: false, status: 401 }))
-
-    await expect(apiFetch('/submissions', 'bad')).rejects.toMatchObject({
-      name: 'ApiError',
-      status: 401,
+  it('calls onUnauthorized and still throws when the token is rejected', async () => {
+    mockFetch({
+      '/submissions': { status: 401, body: { error: 'Unauthorized' } },
     })
+
+    const error = await api
+      .listSubmissions({ limit: 6, offset: 0 })
+      .catch((err) => err)
+
+    expect(error.status).toBe(401)
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
   })
 
-  it('returns the response when the request succeeds', async () => {
-    const response = jsonResponse({ ids: [] })
-    fetchMock.mockResolvedValue(response)
+  it('does not call onUnauthorized for other errors', async () => {
+    onUnauthorized.mockClear()
+    mockFetch({ '/submissions': { status: 500 } })
 
-    const result = await apiFetch('/submissions', 'secret')
+    await api.listSubmissions({ limit: 6, offset: 0 }).catch(() => {})
 
-    expect(result).toBe(response)
-  })
-})
-
-describe('fetchAllSubmissionIds', () => {
-  it('fetches a single short batch', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ ids: ['a', 'b'] }))
-
-    const ids = await fetchAllSubmissionIds('secret')
-
-    expect(ids).toEqual(['a', 'b'])
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps fetching until a batch is shorter than the page size', async () => {
-    const firstBatch = Array.from({ length: 100 }, (_, i) => `id-${i}`)
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse({ ids: firstBatch }))
-      .mockResolvedValueOnce(jsonResponse({ ids: ['last'] }))
-
-    const ids = await fetchAllSubmissionIds('secret')
-
-    expect(ids).toHaveLength(101)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[0][0]).toMatch(/offset=0/)
-    expect(fetchMock.mock.calls[1][0]).toMatch(/offset=100/)
-  })
-
-  it('propagates an ApiError when a batch request is unauthorized', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}, { ok: false, status: 401 }))
-
-    await expect(fetchAllSubmissionIds('bad')).rejects.toBeInstanceOf(ApiError)
+    expect(onUnauthorized).not.toHaveBeenCalled()
   })
 })

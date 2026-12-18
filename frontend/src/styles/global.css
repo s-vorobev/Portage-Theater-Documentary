@@ -1,0 +1,43 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-y: scroll;
+  height: 100%;
+  background-color: var(--color-bg);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--color-bg);
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+/* A full-viewport screen. Every page and home-page scene is one. */
+.page {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--color-bg);
+}
+
+/* The reCAPTCHA badge is only shown while the contact form is open (the
+   form also includes the required text disclosure). */
+.grecaptcha-badge {
+  visibility: hidden;
+}
+
+body.contact-form-open .grecaptcha-badge {
+  visibility: visible !important;
+  z-index: 2147483647 !important;
+}

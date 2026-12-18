@@ -1,0 +1,24 @@
+/* Design tokens: the only place raw colors and fonts are defined. Components
+   reference these, and derive translucent variants with color-mix(). */
+:root {
+  --font-display: 'Bebas Neue', sans-serif;
+
+  --color-bg: #000;
+  --color-text: #fff;
+  --color-brand: #a61b36;
+  --color-brand-accent: #b23a3a;
+  --color-warning: #ffe08a;
+
+  /* Warm near-blacks used in the info screen and footer gradients. */
+  --color-bg-warm: #0d0608;
+  --color-bg-warm-strong: #170a0f;
+
+  /* Dialog surfaces (contact form). */
+  --color-panel: #1a1214;
+  --color-panel-text: #f4f0f1;
+
+  /* Translucent controls floating over images and video. */
+  --color-overlay-soft: rgba(0, 0, 0, 0.45);
+  --color-overlay-hover: rgba(0, 0, 0, 0.65);
+  --color-border: rgba(255, 255, 255, 0.35);
+}
